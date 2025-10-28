@@ -1,14 +1,33 @@
 {% extends "base.html" %}
 {% block title %}실행 기록{% endblock %}
 {% block content %}
-    <h2>백테스트 실행 기록</h2>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>백테스트 실행 기록</h2>
+        <a href="/" class="btn btn-primary">새 백테스트</a>
+    </div>
+
+    <!-- Room 필터 -->
+    <div class="mb-3">
+        <label for="room-filter" class="form-label">Room ID로 필터링</label>
+        <select class="form-select" id="room-filter" onchange="filterByRoom()">
+            <option value="">전체 보기</option>
+            {% for run in runs %}
+                <option value="{{ run.room_id }}" {% if selected_room == run.room_id %}selected{% endif %}>
+                    Room {{ run.room_id }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
     <table class="table table-hover">
         <thead>
             <tr>
                 <th>ID</th>
+                <th>Room ID</th>
                 <th>실행 시각</th>
                 <th>Prompt (일부)</th>
                 <th>수익률 (%)</th>
+                <th>거래 횟수</th>
                 <th>상세보기</th>
             </tr>
         </thead>
@@ -16,16 +35,50 @@
             {% for run in runs %}
             <tr>
                 <td>{{ run.id }}</td>
+                <td>{{ run.room_id }}</td>
                 <td>{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-                <td>{{ run.prompt_text[:80] }}{% if run.prompt_text|length > 80 %}...{% endif %}</td>
-                <td>{{ run.total_return_pct }}</td>
+                <td title="{{ run.prompt_text }}">{{ run.prompt_text[:80] }}{% if run.prompt_text|length > 80 %}...{% endif %}</td>
+                <td>
+                    {% if run.total_return_pct %}
+                        <span class="{% if run.total_return_pct > 0 %}text-success{% elif run.total_return_pct < 0 %}text-danger{% endif %}">
+                            {{ "%.2f"|format(run.total_return_pct) }}%
+                        </span>
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+                <td>{{ run.num_trades if run.num_trades else 0 }}</td>
                 <td><a href="{{ url_for('show_result', run_id=run.id) }}" class="btn btn-sm btn-outline-primary">보기</a></td>
             </tr>
             {% else %}
             <tr>
-                <td colspan="5" class="text-center">실행된 백테스트가 없습니다.</td>
+                <td colspan="7" class="text-center">실행된 백테스트가 없습니다.</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+
+    <script>
+        function filterByRoom() {
+            const roomId = document.getElementById('room-filter').value;
+            if (roomId) {
+                window.location.href = `/history?room_id=${roomId}`;
+            } else {
+                window.location.href = '/history';
+            }
+        }
+
+        // Room ID 옵션 중복 제거
+        const roomFilter = document.getElementById('room-filter');
+        const uniqueRooms = new Set();
+        const options = Array.from(roomFilter.options);
+        options.forEach((option, index) => {
+            if (index === 0) return; // 첫 번째 "전체 보기" 옵션은 유지
+            if (uniqueRooms.has(option.value)) {
+                option.remove();
+            } else if (option.value) {
+                uniqueRooms.add(option.value);
+            }
+        });
+    </script>
 {% endblock %}

@@ -15,10 +15,118 @@
                 {% endfor %}
             </select>
         </div>
+
+        <!-- 이전 프롬프트 히스토리 -->
+        <div class="mb-3" id="prompt-history" style="display: none;">
+            <label class="form-label">이전 프롬프트</label>
+            <div id="prompt-history-list" class="list-group mb-2">
+                <!-- AJAX로 로드됨 -->
+            </div>
+        </div>
+
         <div class="mb-3">
             <label for="prompt" class="form-label">트레이딩 전략 프롬프트</label>
             <textarea class="form-control" id="prompt" name="prompt" rows="5" placeholder="예: RSI가 30 이하일 때 매수, 70 이상일 때 매도">{{ request.form.prompt }}</textarea>
+            <small class="form-text text-muted">입력하면 유사한 이전 프롬프트를 추천합니다.</small>
+
+            <!-- 프롬프트 제안 목록 -->
+            <div id="prompt-suggestions" class="list-group mt-2" style="display: none; max-height: 200px; overflow-y: auto;">
+                <!-- AJAX로 로드됨 -->
+            </div>
         </div>
+
         <button type="submit" class="btn btn-primary">백테스트 실행</button>
+        <a href="/history" class="btn btn-secondary">히스토리 보기</a>
     </form>
+
+    <script>
+        let searchTimeout = null;
+        const promptTextarea = document.getElementById('prompt');
+        const roomSelect = document.getElementById('room_id');
+        const suggestionsDiv = document.getElementById('prompt-suggestions');
+        const promptHistoryDiv = document.getElementById('prompt-history');
+        const promptHistoryList = document.getElementById('prompt-history-list');
+
+        // Room 선택 시 해당 room의 프롬프트 히스토리 로드
+        roomSelect.addEventListener('change', function() {
+            const roomId = this.value;
+            if (!roomId) return;
+
+            fetch(`/api/prompts/history/${roomId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.prompts && data.prompts.length > 0) {
+                        promptHistoryList.innerHTML = data.prompts.slice(0, 5).map(p => `
+                            <button type="button" class="list-group-item list-group-item-action prompt-history-item"
+                                    data-prompt="${p.prompt.replace(/"/g, '&quot;')}">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <small>${p.prompt.substring(0, 60)}${p.prompt.length > 60 ? '...' : ''}</small>
+                                    <small class="text-muted">수익률: ${p.return_pct ? p.return_pct.toFixed(2) : 'N/A'}%</small>
+                                </div>
+                            </button>
+                        `).join('');
+                        promptHistoryDiv.style.display = 'block';
+
+                        // 히스토리 아이템 클릭 시 프롬프트에 적용
+                        document.querySelectorAll('.prompt-history-item').forEach(item => {
+                            item.addEventListener('click', function() {
+                                promptTextarea.value = this.dataset.prompt;
+                                promptHistoryDiv.style.display = 'none';
+                            });
+                        });
+                    } else {
+                        promptHistoryDiv.style.display = 'none';
+                    }
+                })
+                .catch(err => console.error('프롬프트 히스토리 로드 실패:', err));
+        });
+
+        // 프롬프트 입력 시 유사한 프롬프트 검색
+        promptTextarea.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            const query = this.value.trim();
+            const roomId = roomSelect.value;
+
+            if (query.length < 3) {
+                suggestionsDiv.style.display = 'none';
+                return;
+            }
+
+            searchTimeout = setTimeout(() => {
+                fetch(`/api/prompts/search?q=${encodeURIComponent(query)}&room_id=${roomId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.results && data.results.length > 0) {
+                            suggestionsDiv.innerHTML = data.results.map(r => `
+                                <button type="button" class="list-group-item list-group-item-action prompt-suggestion"
+                                        data-prompt="${r.prompt.replace(/"/g, '&quot;')}">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <small>${r.prompt}</small>
+                                        <small class="text-muted">수익률: ${r.return_pct ? r.return_pct.toFixed(2) : 'N/A'}%</small>
+                                    </div>
+                                    <small class="text-muted">${r.created_at}</small>
+                                </button>
+                            `).join('');
+                            suggestionsDiv.style.display = 'block';
+
+                            // 제안 아이템 클릭 시 프롬프트에 적용
+                            document.querySelectorAll('.prompt-suggestion').forEach(item => {
+                                item.addEventListener('click', function() {
+                                    promptTextarea.value = this.dataset.prompt;
+                                    suggestionsDiv.style.display = 'none';
+                                });
+                            });
+                        } else {
+                            suggestionsDiv.style.display = 'none';
+                        }
+                    })
+                    .catch(err => console.error('프롬프트 검색 실패:', err));
+            }, 300);
+        });
+
+        // 페이지 로드 시 첫 번째 room의 히스토리 로드
+        if (roomSelect.value) {
+            roomSelect.dispatchEvent(new Event('change'));
+        }
+    </script>
 {% endblock %}

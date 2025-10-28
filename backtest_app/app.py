@@ -7,7 +7,15 @@ import pandas as pd
 from ai.get_data_from_prompt import classify_difficulty
 from ai.strategies_by_level import prompt_bifurcation
 from app.api.v1.stock import client
-from app.crud.backtest_crud import create_backtest_run, get_backtest_run, get_all_backtest_runs
+from app.crud.backtest_crud import (
+    create_backtest_run,
+    get_backtest_run,
+    get_all_backtest_runs,
+    get_runs_by_room,
+    search_by_prompt,
+    get_similar_prompts,
+    get_latest_by_prompt
+)
 from app.db.init_db import SessionLocal, init_db
 from app.service.backtest import run_simple_backtest
 from app.store import STOCK_DATA_STORE
@@ -107,8 +115,60 @@ def show_result(run_id):
 
 @app.route('/history')
 def history():
-    runs = get_all_backtest_runs(g.db)
-    return render_template('history.html', runs=runs)
+    room_id = request.args.get('room_id', type=int)
+    if room_id:
+        runs = get_runs_by_room(g.db, room_id)
+    else:
+        runs = get_all_backtest_runs(g.db)
+    return render_template('history.html', runs=runs, selected_room=room_id)
+
+
+@app.route('/api/prompts/search')
+def search_prompts():
+    """프롬프트 검색 API (AJAX용)"""
+    query = request.args.get('q', '')
+    room_id = request.args.get('room_id', type=int)
+
+    if not query:
+        return {"results": []}
+
+    similar_runs = get_similar_prompts(g.db, query, room_id, limit=5)
+
+    results = []
+    seen_prompts = set()
+    for run in similar_runs:
+        if run.prompt_text not in seen_prompts:
+            seen_prompts.add(run.prompt_text)
+            results.append({
+                "prompt": run.prompt_text,
+                "run_id": run.id,
+                "room_id": run.room_id,
+                "return_pct": run.total_return_pct,
+                "created_at": run.created_at.strftime("%Y-%m-%d %H:%M")
+            })
+
+    return {"results": results}
+
+
+@app.route('/api/prompts/history/<int:room_id>')
+def get_room_prompts(room_id):
+    """특정 room의 프롬프트 히스토리 API"""
+    runs = get_runs_by_room(g.db, room_id, limit=20)
+
+    results = []
+    seen_prompts = set()
+    for run in runs:
+        if run.prompt_text not in seen_prompts:
+            seen_prompts.add(run.prompt_text)
+            results.append({
+                "prompt": run.prompt_text,
+                "run_id": run.id,
+                "return_pct": run.total_return_pct,
+                "num_trades": run.num_trades,
+                "created_at": run.created_at.strftime("%Y-%m-%d %H:%M")
+            })
+
+    return {"prompts": results}
 
 
 if __name__ == '__main__':
