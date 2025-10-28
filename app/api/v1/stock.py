@@ -7,7 +7,8 @@ from openai import AsyncOpenAI
 
 from ai.get_data_from_prompt import classify_difficulty, get_propensity
 from ai.strategies_by_level import prompt_bifurcation
-from app.schemas import StockInitRequest, StockInitResponse, PromptRequest, PromptResponse, ActionResult
+from app.schemas.prompt import PromptResponse, PromptRequest, ActionResult
+from app.schemas.stock import StockInitRequest, StockInitResponse
 from app.store import STOCK_DATA_STORE
 # 지표 계산
 from utils.calc_indicator import add_technical_indicators

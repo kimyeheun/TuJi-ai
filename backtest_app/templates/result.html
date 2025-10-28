@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}백테스트 결과 (ID: {{ run.id }}){% endblock %}
+{% block content %}
+    <h2>백테스트 결과 (ID: {{ run.id }})</h2>
+
+    <div class="card mb-3">
+        <div class="card-header">
+            전략 프롬프트
+        </div>
+        <div class="card-body">
+            <pre>{{ run.prompt_text }}</pre>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            성과 요약
+        </div>
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item"><strong>총 수익률:</strong> {{ run.total_return_pct }} %</li>
+            <li class="list-group-item"><strong>최종 자산:</strong> {{ "{:,.0f}".format(run.final_portfolio_value) }} (초기: 1,000,000)</li>
+            <li class="list-group-item"><strong>총 거래 횟수:</strong> {{ run.num_trades }}</li>
+            <li class="list-group-item"><strong>실행 시각:</strong> {{ run.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</li>
+        </ul>
+    </div>
+
+    <div class="mt-3">
+        <h4>매매 신호 (JSON)</h4>
+        <pre style="max-height: 200px; overflow-y: auto; background: #f4f4f4; padding: 10px;">{{ run.actions_json }}</pre>
+    </div>
+{% endblock %}

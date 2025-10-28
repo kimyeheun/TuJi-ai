@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}새 백테스트{% endblock %}
+{% block content %}
+    <h2>새 백테스트 실행</h2>
+    <p>FastAPI 서버의 <code>/ai/init</code>을 통해 데이터가 저장된 Room ID를 선택하세요.</p>
+
+    <form action="/run_backtest" method="POST">
+        <div class="mb-3">
+            <label for="room_id" class="form-label">데이터 선택 (Room ID)</label>
+            <select class="form-select" id="room_id" name="room_id">
+                {% for room in available_rooms %}
+                    <option value="{{ room }}">{{ room }}</option>
+                {% else %}
+                    <option disabled>사용 가능한 데이터가 없습니다. FastAPI /ai/init을 먼저 실행하세요.</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="prompt" class="form-label">트레이딩 전략 프롬프트</label>
+            <textarea class="form-control" id="prompt" name="prompt" rows="5" placeholder="예: RSI가 30 이하일 때 매수, 70 이상일 때 매도">{{ request.form.prompt }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">백테스트 실행</button>
+    </form>
+{% endblock %}

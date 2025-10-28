@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}실행 기록{% endblock %}
+{% block content %}
+    <h2>백테스트 실행 기록</h2>
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>실행 시각</th>
+                <th>Prompt (일부)</th>
+                <th>수익률 (%)</th>
+                <th>상세보기</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for run in runs %}
+            <tr>
+                <td>{{ run.id }}</td>
+                <td>{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ run.prompt_text[:80] }}{% if run.prompt_text|length > 80 %}...{% endif %}</td>
+                <td>{{ run.total_return_pct }}</td>
+                <td><a href="{{ url_for('show_result', run_id=run.id) }}" class="btn btn-sm btn-outline-primary">보기</a></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center">실행된 백테스트가 없습니다.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

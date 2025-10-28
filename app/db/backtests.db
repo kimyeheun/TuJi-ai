@@ -1,0 +1,13 @@
+CREATE TABLE backtest_runs (
+    id INTEGER NOT NULL PRIMARY KEY, -- SQLAlchemy의 Integer + primary_key=True는 SQLite에서 INTEGER PRIMARY KEY가 됩니다.
+    created_at DATETIME,             -- SQLAlchemy의 DateTime은 SQLite에서 DATETIME 또는 TEXT/REAL/INTEGER로 저장될 수 있습니다. 여기서는 DATETIME을 사용합니다.
+    room_id INTEGER,                 -- SQLAlchemy의 Integer는 INTEGER입니다.
+    prompt_text TEXT NOT NULL,       -- SQLAlchemy의 Text는 TEXT이고, nullable=False는 NOT NULL 제약 조건이 됩니다.
+    total_return_pct REAL,           -- SQLAlchemy의 Float는 SQLite에서 REAL 타입이 됩니다.
+    final_portfolio_value REAL,      -- SQLAlchemy의 Float는 REAL입니다.
+    num_trades INTEGER,              -- SQLAlchemy의 Integer는 INTEGER입니다.
+    actions_json TEXT                -- SQLAlchemy의 Text는 TEXT입니다.
+);
+
+-- SQLAlchemy 모델에서 index=True로 설정된 컬럼에 대한 인덱스 생성
+CREATE INDEX ix_backtest_runs_id ON backtest_runs (id);
