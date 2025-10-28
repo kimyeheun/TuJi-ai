@@ -1,7 +1,9 @@
+import glob
 import os
 from time import time
 
 import pandas as pd
+from dotenv import load_dotenv
 from fastapi import APIRouter
 from openai import AsyncOpenAI
 
@@ -9,11 +11,10 @@ from ai.get_data_from_prompt import classify_difficulty, get_propensity
 from ai.strategies_by_level import prompt_bifurcation
 from app.schemas.prompt import PromptResponse, PromptRequest, ActionResult
 from app.schemas.stock import StockInitRequest, StockInitResponse
-from app.store import STOCK_DATA_STORE
+from app.store import get_store_path, DATA_STORE_DIR
 # 지표 계산
 from utils.calc_indicator import add_technical_indicators
 from utils.mylog import logger
-from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -29,8 +30,10 @@ def alright():
 @router.post("/ai/init", response_model=StockInitResponse)
 async def stock_init(request: StockInitRequest):
     room_id = request.roomId
-    if room_id in STOCK_DATA_STORE.keys():
-        logger.print(f"{room_id}'s Storages : new user enter")
+
+    store_path = get_store_path(room_id)
+    if os.path.exists(store_path):
+        logger.print(f"{room_id}'s Storages : new user enter (from file)")
         return StockInitResponse(result="ok")
 
     # 보조 지표 계산 후 저장.
@@ -44,7 +47,12 @@ async def stock_init(request: StockInitRequest):
     df = add_technical_indicators(df)
 
     # 계산된 지표를 roomId 별로 저장
-    STOCK_DATA_STORE[room_id] = df
+    try:
+        df.to_pickle(store_path)
+        logger.print(f"{room_id}'s Storage created at {store_path}")
+    except Exception as e:
+        logger.exception(f"Failed to save DataFrame to {store_path}: {e}")
+        return StockInitResponse(result="error: failed to save data")
 
     logger.print(f"{room_id}'s Storage created")
     return StockInitResponse(result="ok")
@@ -53,7 +61,7 @@ async def stock_init(request: StockInitRequest):
 @router.post("/ai/prompt", response_model=PromptResponse)
 async def stock_prompt(request: PromptRequest):
     room_id = request.roomId
-    stock_df = STOCK_DATA_STORE.get(room_id)
+    stock_df = get_store_path(room_id)
     results = []
 
     user_id = request.prompts[0].userId
@@ -79,4 +87,5 @@ async def stock_prompt(request: PromptRequest):
 
 @router.get("/ai/data")
 async def get_data():
-    return str(STOCK_DATA_STORE)
+    file_list = glob.glob(os.path.join(DATA_STORE_DIR, "*.pkl"))
+    return {"available_data_files": file_list}
