@@ -4,11 +4,9 @@ import joblib
 import numpy as np
 import pandas as pd
 import torch
-from langchain.chains import SequentialChain
 
 from Config import Config
 from ai.Model import MaskAwareAttentionLSTM
-from ai.get_data_from_prompt import get_indicators
 from ai.strategies import LowerStrategy, IntermediateStrategy
 from llm.dsl_interpreter import dsl_to_code
 from llm.prompt import generate_dsl

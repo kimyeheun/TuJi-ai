@@ -1,6 +1,8 @@
 import json
 
 from llm.dsl import *
+from utils.mylog import logger
+
 
 SYSTEM_PROMPT = """
 당신은 금융 및 알고리즘 트레이딩 전략 전문가입니다.
@@ -231,6 +233,9 @@ async def generate_dsl(natural_text: str, client) -> StrategyDSL:
 
     function_args_str = response.choices[0].message.function_call.arguments
     dsl_json = json.loads(function_args_str)
+
+    logger.print(f"Generated DSL JSON: {function_args_str}")
+
     dsl_obj = parse_strategy_dsl(dsl_json)
     return dsl_obj
 

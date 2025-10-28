@@ -1,25 +1,28 @@
 # NOTE: 프롬프트 분기점
-import logging
 import random
 from typing import Any
 
-from langchain.chains import LLMChain, SequentialChain
 from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.prompts import PromptTemplate, ChatPromptTemplate
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.prompts import PromptTemplate
 from langchain_ollama import ChatOllama
 
 from Config import settings as cfg, Config
 from utils.mylog import logger
 
 
-# NOTE: 상 중 하 분류 후 각 코드로 분기
-async def classify_difficulty(prompt_text: str) -> int:
-    llm = ChatOllama(
+def _get_json_llm() -> ChatOllama:
+    """JSON 출력을 위한 Ollama LLM 인스턴스를 반환합니다."""
+    return ChatOllama(
         model=cfg.api.MODEL,
         base_url=cfg.api.OLLAMA_HOST,
         temperature=0,
         format="json",
     )
+
+# NOTE: 상 중 하 분류 후 각 코드로 분기
+async def classify_difficulty(prompt_text: str) -> int:
+    llm = _get_json_llm()
 
     PROMPT = PromptTemplate(
         input_variables=["prompt_text"],
@@ -46,12 +49,7 @@ JSON:"""
 
 # NOTE: 투자 성향 분석하기
 async def get_propensity(prompt_text: str) -> tuple[Any, Any]:
-    llm = ChatOllama(
-        model=cfg.api.MODEL,
-        base_url=cfg.api.OLLAMA_HOST,
-        temperature=0,
-        format="json",
-    )
+    llm = _get_json_llm()
 
     template = PromptTemplate(
         input_variables=["prompt_text"],
@@ -112,17 +110,12 @@ JSON만 출력:
 
         return buy_ratio, sell_ratio
     except Exception as e:
-        logging.exception(f"정상적인 json 답변이 아니거나, 예상치 못한 오류 발생: {e}")
+        logger.exception(f"정상적인 json 답변이 아니거나, 예상치 못한 오류 발생: {e}")
         return 0.3, 0.3
 
 # NOTE: 프롬프트로부터 지표 뽑아내기
 async def get_indicators(prompt_text: str) -> list:
-    llm = ChatOllama(
-        model=cfg.api.MODEL,
-        base_url=cfg.api.OLLAMA_HOST,
-        temperature=0,
-        format="json",
-    )
+    llm = _get_json_llm()
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", """당신은 텍스트에서 아래 허용 지표들만 찾아내는 추출기다.
@@ -140,7 +133,7 @@ async def get_indicators(prompt_text: str) -> list:
         parsed = await chain.ainvoke({"text": prompt_text, "allowed": Config.ALL_FEATURES})
         result = parsed.get("indicators", [])
     except Exception as e:
-        logging.exception(f"프롬프트로부터 지표를 정상적으로 추출하지 못함: {e}")
+        logger.exception(f"프롬프트로부터 지표를 정상적으로 추출하지 못함: {e}")
         result = []
     finally:
         if not result:
